@@ -1,5 +1,5 @@
 # ServiceConfig
-Spring Framework based Service Configuration Server
+Spring Framework based Service Configuration Server. It runs a Spring Cloud Config Server (Spring Boot 4.1, Spring Cloud 2025.1, Java 25) on port 8888 and serves the yml files from the Git repository [cloudconfig](https://github.com/wlanboy/cloudconfig) to Spring clients.
 
 Based on https://projects.spring.io/spring-cloud/ and https://github.com/spring-cloud-samples/configserver.
 
@@ -30,19 +30,25 @@ keytool -genkeypair \
   -dname "CN=serviceconfig, OU=IT, O=YourCompany, L=YourCity, S=YourState, C=DE"
 ```
 
-#### CONFIG_LOCATION
-Default value: https://github.com/wlanboy/cloudconfig
+The server reads the keystore from `/serviceconfig/serviceconfig.jks` (`encrypt.keyStore.location` in `bootstrap.properties`). Copy the generated file there or mount the directory into the container.
 
-Defining the git repro which all yml files are stored.
+#### Config repository
+`application.yml` sets the git repo that holds all yml files. It points to https://github.com/wlanboy/cloudconfig, branch `main` (`spring.cloud.config.server.git.uri` and `default-label`). There is no `CONFIG_LOCATION` variable. To use another repository, change `application.yml` or set `SPRING_CLOUD_CONFIG_SERVER_GIT_URI`.
+
+#### Port
+The server listens on port 8888. The environment variable `PORT` overrides it.
 
 ### Windows
 java -jar target\serviceconfig-0.1.1-SNAPSHOT.jar
 
-### Linux (service enabled)
-./target/serviceconfig-0.1.1-SNAPSHOT.jar start
+### Linux
+java -jar target/serviceconfig-0.1.1-SNAPSHOT.jar
 
 ## Docker build
 docker build -t serviceconfig:latest .
 
 ## Docker run
 - docker run --name serviceconfig -m 256M -d -p 8888:8888 -e KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD -e KEYSTORE_SECRET=$KEYSTORE_SECRET -v /tmp:/tmp -v /serviceconfig:/serviceconfig --restart unless-stopped serviceconfig:latest
+
+## Metrics
+`src/main/resources/bootstrap.properties` exposes the actuator endpoints `prometheus`, `health` and `info`. [Metrics.md](Metrics.md) explains why `application.yml` disables the metric `spring.cloud.config.environment`.
