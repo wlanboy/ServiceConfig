@@ -51,4 +51,4 @@ docker build -t serviceconfig:latest .
 - docker run --name serviceconfig -m 256M -d -p 8888:8888 -e KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD -e KEYSTORE_SECRET=$KEYSTORE_SECRET -v /tmp:/tmp -v /serviceconfig:/serviceconfig --restart unless-stopped serviceconfig:latest
 
 ## Metrics
-`src/main/resources/bootstrap.properties` exposes the actuator endpoints `prometheus`, `health` and `info`. [Metrics.md](Metrics.md) explains why `application.yml` disables the metric `spring.cloud.config.environment`.
+`src/main/resources/bootstrap.properties` exposes the actuator endpoints `prometheus`, `health`, `info` and `metrics`. [Metrics.md](Metrics.md) explains why `application.yml` disables the metric `spring.cloud.config.environment`.
