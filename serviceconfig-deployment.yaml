@@ -1,43 +1,129 @@
+# Voraussetzung: Secret mit Keystore und Passwörtern, z. B.
+#   kubectl create secret generic serviceconfig-keystore \
+#     --from-file=serviceconfig.jks=./serviceconfig.jks \
+#     --from-literal=password="$KEYSTORE_PASSWORD" \
+#     --from-literal=secret="$KEYSTORE_SECRET"
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  creationTimestamp: null
+  name: serviceconfig
   labels:
     app: serviceconfig
-  name: serviceconfig
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: serviceconfig
-  strategy: {}
   template:
     metadata:
-      creationTimestamp: null
       labels:
         app: serviceconfig
     spec:
+      automountServiceAccountToken: false
+      # preStop (10 s) + timeout-per-shutdown-phase (30 s, Spring-Default) + 5 s Puffer
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        # UID/GID 1000 aus dem Dockerfile (USER 1000:1000)
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-      - image: wlanboy/serviceconfig
-        name: serviceconfig
-        resources: {}
-status: {}
+        - name: serviceconfig
+          image: wlanboy/serviceconfig:latest
+          ports:
+            - name: http
+              containerPort: 8888
+          env:
+            - name: KEYSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: serviceconfig-keystore
+                  key: password
+            - name: KEYSTORE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: serviceconfig-keystore
+                  key: secret
+            # JGit schreibt sonst nach $HOME/.config/jgit, das scheitert an readOnlyRootFilesystem
+            - name: XDG_CONFIG_HOME
+              value: /tmp/.config
+            # Ersetzt keine Flags aus dem Image, dort ist nichts gesetzt.
+            # -Xmx und limits.memory immer gemeinsam ändern.
+            - name: JAVA_TOOL_OPTIONS
+              value: >-
+                -Xms64m -Xmx192m -Xss512k
+                -XX:MaxMetaspaceSize=128m
+                -XX:ActiveProcessorCount=1
+                -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # /livez und /readyz liegen dank management.endpoint.health.probes.add-additional-paths auf dem Haupt-Port
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          volumeMounts:
+            # JGit klont das Config-Repository nach java.io.tmpdir, Tomcat legt dort sein Arbeitsverzeichnis an
+            - name: tmp
+              mountPath: /tmp
+            - name: keystore
+              mountPath: /serviceconfig
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: keystore
+          secret:
+            secretName: serviceconfig-keystore
+            defaultMode: 0440
+            items:
+              - key: serviceconfig.jks
+                path: serviceconfig.jks
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  creationTimestamp: null
+  name: serviceconfig
   labels:
     app: serviceconfig
-  name: serviceconfig
 spec:
-  ports:
-  - name: 8888-8888
-    port: 8888
-    protocol: TCP
-    targetPort: 8888
+  type: ClusterIP
   selector:
     app: serviceconfig
-  type: ClusterIP
-status:
-  loadBalancer: {}
+  ports:
+    - name: http
+      port: 8888
+      targetPort: http
+      protocol: TCP
+      appProtocol: http

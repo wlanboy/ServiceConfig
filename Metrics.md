@@ -1,7 +1,7 @@
 # Metrics
 
 Dieser Config-Server exponiert Micrometer-Metriken über `/actuator/prometheus`
-(siehe `management.endpoints.web.exposure.include` in `bootstrap.properties`).
+(siehe `management.endpoints.web.exposure.include` in `src/main/resources/application.yml`).
 
 ## Deaktivierte Metrik: `spring.cloud.config.environment.*`
 
