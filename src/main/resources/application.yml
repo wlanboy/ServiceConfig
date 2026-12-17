@@ -1,6 +1,26 @@
 spring:
   application:
     name: serviceconfig
-         
+
 server:
   port: ${PORT:8888}
+
+# Keystore für /encrypt und /decrypt und für {cipher}-Werte im Config-Repository.
+# Erzeugen: keytool -genkey -alias serviceconfig -storetype JKS -keyalg RSA -keysize 4096 -keystore /serviceconfig/serviceconfig.jks
+encrypt:
+  key-store:
+    location: file:/serviceconfig/serviceconfig.jks
+    password: ${KEYSTORE_PASSWORD}
+    alias: serviceconfig
+    secret: ${KEYSTORE_SECRET}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus,health,info,metrics
+  endpoint:
+    health:
+      probes:
+        # /livez und /readyz zusätzlich auf server.port, für die Kubernetes-Probes
+        add-additional-paths: true

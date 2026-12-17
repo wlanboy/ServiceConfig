@@ -3,4 +3,3 @@
 *
 !target/serviceconfig-*.jar
 !application.yml
-!bootstrap.properties
